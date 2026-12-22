@@ -154,7 +154,12 @@ function runSync(reason) {
 
 /* ---------- router --------------------------------------------------- */
 http.createServer((req, res) => {
-  const url = decodeURIComponent(req.url.split('?')[0]);
+  let url;
+  try { url = decodeURIComponent(req.url.split('?')[0]); }
+  catch { res.writeHead(400); return res.end(); }   // a malformed address used to stop the server
+
+  // Never serve hidden files: .env holds the ClickUp token, .git the whole history.
+  if (url.split(/[\\/]/).some(part => part.startsWith('.'))) return notFound(res);
 
   if (url === '/api/library') {
     return json(res, {
@@ -172,7 +177,7 @@ http.createServer((req, res) => {
   }
 
   const file = path.join(ROOT, url === '/' ? 'index.html' : url);
-  if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
+  if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end(); }
   serveFile(req, res, file);
 
 }).listen(PORT, () => {
